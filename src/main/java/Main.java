@@ -1,51 +1,49 @@
-
-import java.io.File;
 import java.util.*;
 
 public class Main {
     public static void main(String[] args) {
-        Scanner scanner = new Scanner(System.in);
+        Scanner sc = new Scanner(System.in);
         
         while (true) {
             System.out.print("$ ");
             System.out.flush();
             
-            if (!scanner.hasNextLine()) {
+            if (!sc.hasNextLine()) {
                 break;
             }
             
-            String input = scanner.nextLine().trim();
-            if (input.isEmpty()) {
+            String rawIn = sc.nextLine().trim();
+            if (rawIn.isEmpty()) {
                 continue;
             }
             
-            String command = input.split(" ")[0];
+            String cmd = rawIn.split(" ")[0];
             
-            if (command.equals("exit")) {
+            if (cmd.equals("exit")) {
                 System.exit(0);
-            } else if (command.equals("echo")) {
-                if (input.length() > 5) {
-                    System.out.println(input.substring(5));
+            } else if (cmd.equals("echo")) {
+                if (rawIn.length() > 5) {
+                    System.out.println(rawIn.substring(5));
                 } else {
                     System.out.println();
                 }
                 continue;
-            } else if (command.equals("type")) {
-                if (input.length() > 5) {
-                    String target = input.substring(5).trim();
+            } else if (cmd.equals("type")) {
+                if (rawIn.length() > 5) {
+                    String target = rawIn.substring(5).trim();
                     
                     if (target.equals("exit") || target.equals("echo") || target.equals("type")) {
                         System.out.println(target + " is a shell builtin");
                     } else {
-                        String pathVar = System.getenv("PATH");
+                        String envPath = System.getenv("PATH");
                         boolean found = false;
                         
-                        if (pathVar != null) {
-                            String[] paths = pathVar.split(File.pathSeparator);
-                            for (String path : paths) {
-                                File file = new File(path, target);
-                                if (file.exists() && file.canExecute()) {
-                                    System.out.println(target + " is " + file.getAbsolutePath());
+                        if (envPath != null) {
+                            String[] dirs = envPath.split(File.pathSeparator);
+                            for (String dir : dirs) {
+                                File f = new File(dir, target);
+                                if (f.exists() && f.canExecute()) {
+                                    System.out.println(target + " is " + f.getAbsolutePath());
                                     found = true;
                                     break;
                                 }
@@ -62,7 +60,9 @@ public class Main {
                 continue;
             }
             
-            System.out.println(command + ": command not found");
+            System.out.println(cmd + ": command not found");
         }
+        
+        sc.close();
     }
 }
