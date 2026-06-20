@@ -117,7 +117,12 @@ public class Main {
                     content = true;
                 }
             } else {
-                if (c == '\'') {
+                if (c == '\\') {
+                    if (i + 1 < raw.length()) {
+                        cur.append(raw.charAt(++i));
+                        content = true;
+                    }
+                } else if (c == '\'') {
                     inSq = true;
                     content = true;
                 } else if (c == '"') {
