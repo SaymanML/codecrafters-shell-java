@@ -60,10 +60,25 @@ public class Main {
             
             if (redFile != null) {
                 try {
-                    fileOut = new PrintStream(new FileOutputStream(redFile, false));
+                    File f = new File(redFile);
+                    if (f.getParentFile() != null) {
+                        f.getParentFile().mkdirs();
+                    }
+                    fileOut = new PrintStream(new FileOutputStream(f, false));
                 } catch (Exception e) {
                     continue;
                 }
+            }
+            
+            if (errFile != null) {
+                try {
+                    File f = new File(errFile);
+                    if (f.getParentFile() != null) {
+                        f.getParentFile().mkdirs();
+                    }
+                    FileOutputStream fos = new FileOutputStream(f, false);
+                    fos.close();
+                } catch (Exception e) {}
             }
             
             if (cmd.equals("exit")) {
