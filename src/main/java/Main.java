@@ -80,11 +80,13 @@ public class Main {
                 ProcessBuilder pb = new ProcessBuilder(finalArgs);
                 
                 if (stdoutFile != null) {
-                    pb.redirectOutput(appendStdout ? ProcessBuilder.Redirect.appendTo(new File(stdoutFile)) : new File(stdoutFile));
+                    File file = new File(stdoutFile);
+                    pb.redirectOutput(appendStdout ? ProcessBuilder.Redirect.appendTo(file) : ProcessBuilder.Redirect.to(file));
                 }
                 
                 if (stderrFile != null) {
-                    pb.redirectError(appendStderr ? ProcessBuilder.Redirect.appendTo(new File(stderrFile)) : new File(stderrFile));
+                    File file = new File(stderrFile);
+                    pb.redirectError(appendStderr ? ProcessBuilder.Redirect.appendTo(file) : ProcessBuilder.Redirect.to(file));
                 } else {
                     pb.redirectError(ProcessBuilder.Redirect.INHERIT);
                 }
