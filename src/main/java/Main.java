@@ -112,6 +112,15 @@ public class Main {
             } else if (inDq) {
                 if (c == '"') {
                     inDq = false;
+                } else if (c == '\\' && i + 1 < raw.length()) {
+                    char next = raw.charAt(i + 1);
+                    if (next == '"' || next == '\\' || next == '$') {
+                        cur.append(next);
+                        i++;
+                    } else {
+                        cur.append(c);
+                    }
+                    content = true;
                 } else {
                     cur.append(c);
                     content = true;
