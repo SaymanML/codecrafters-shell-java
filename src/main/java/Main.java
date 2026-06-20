@@ -18,9 +18,9 @@ public class Main {
                 continue;
             }
             
-            String cmd = input.split(" ")[0];
+            String command = input.split(" ")[0];
             
-            if (cmd.equals("exit")) {
+            if (command.equals("exit")) {
                 String[] argsList = input.split(" ");
                 if (argsList.length > 1 && argsList[1].equals("0")) {
                     System.exit(0);
@@ -30,7 +30,7 @@ public class Main {
             }
             
 
-            System.out.println(cmd + ": cmd not found");
+            System.out.println(command + ": command not found");
         }
     }
 }
