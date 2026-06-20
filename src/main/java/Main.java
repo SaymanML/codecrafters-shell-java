@@ -18,28 +18,31 @@ public class Main {
                 continue;
             }
             
-            String[] tokens = rawIn.split("\\s+");
-            String cmd = tokens[0];
+            List<String> tokens = parseArgs(rawIn);
+            if (tokens.isEmpty()) {
+                continue;
+            }
+            
+            String cmd = tokens.get(0);
             
             if (cmd.equals("exit")) {
                 System.exit(0);
             } else if (cmd.equals("echo")) {
-                if (rawIn.length() > 5) {
-                    System.out.println(rawIn.substring(5));
-                } else {
-                    System.out.println();
+                StringBuilder sb = new StringBuilder();
+                for (int i = 1; i < tokens.size(); i++) {
+                    sb.append(tokens.get(i));
+                    if (i < tokens.size() - 1) sb.append(" ");
                 }
+                System.out.println(sb.toString());
                 continue;
             } else if (cmd.equals("type")) {
-                if (rawIn.length() > 5) {
-                    String target = rawIn.substring(5).trim();
-                    
+                if (tokens.size() > 1) {
+                    String target = tokens.get(1);
                     if (target.equals("exit") || target.equals("echo") || target.equals("type")) {
                         System.out.println(target + " is a shell builtin");
                     } else {
                         String envPath = System.getenv("PATH");
                         boolean found = false;
-                        
                         if (envPath != null) {
                             String[] dirs = envPath.split(File.pathSeparator);
                             for (String dir : dirs) {
@@ -51,7 +54,6 @@ public class Main {
                                 }
                             }
                         }
-                        
                         if (!found) {
                             System.out.println(target + ": not found");
                         }
@@ -63,7 +65,6 @@ public class Main {
             } else {
                 String envPath = System.getenv("PATH");
                 File exeFile = null;
-                
                 if (envPath != null) {
                     String[] dirs = envPath.split(File.pathSeparator);
                     for (String dir : dirs) {
@@ -74,7 +75,6 @@ public class Main {
                         }
                     }
                 }
-                
                 if (exeFile != null) {
                     try {
                         ProcessBuilder pb = new ProcessBuilder(tokens);
@@ -88,8 +88,44 @@ public class Main {
                     }
                 }
             }
-            
             System.out.println(cmd + ": command not found");
         }
+    }
+
+    private static List<String> parseArgs(String raw) {
+        List<String> res = new ArrayList<>();
+        StringBuilder cur = new StringBuilder();
+        boolean inSq = false;
+        boolean content = false;
+
+        for (int i = 0; i < raw.length(); i++) {
+            char c = raw.charAt(i);
+            if (inSq) {
+                if (c == '\'') {
+                    inSq = false;
+                } else {
+                    cur.append(c);
+                    content = true;
+                }
+            } else {
+                if (c == '\'') {
+                    inSq = true;
+                    content = true;
+                } else if (Character.isWhitespace(c)) {
+                    if (content) {
+                        res.add(cur.toString());
+                        cur.setLength(0);
+                        content = false;
+                    }
+                } else {
+                    cur.append(c);
+                    content = true;
+                }
+            }
+        }
+        if (content) {
+            res.add(cur.toString());
+        }
+        return res;
     }
 }
