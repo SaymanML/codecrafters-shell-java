@@ -22,6 +22,40 @@ public class Main {
             if (tokens.isEmpty()) {
                 continue;
             }
+
+            int pipeIdx = -1;
+            for (int i = 0; i < tokens.size(); i++) {
+                if (tokens.get(i).equals("|")) {
+                    pipeIdx = i;
+                    break;
+                }
+            }
+
+            if (pipeIdx != -1) {
+                List<String> leftTokens = tokens.subList(0, pipeIdx);
+                List<String> rightTokens = tokens.subList(pipeIdx + 1, tokens.size());
+                
+                if (!leftTokens.isEmpty() && !rightTokens.isEmpty()) {
+                    try {
+                        ProcessBuilder pb1 = new ProcessBuilder(leftTokens);
+                        ProcessBuilder pb2 = new ProcessBuilder(rightTokens);
+                        
+                        pb1.redirectInput(ProcessBuilder.Redirect.INHERIT);
+                        pb1.redirectError(ProcessBuilder.Redirect.INHERIT);
+                        
+                        pb2.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+                        pb2.redirectError(ProcessBuilder.Redirect.INHERIT);
+                        
+                        List<Process> pipeline = ProcessBuilder.startPipeline(Arrays.asList(pb1, pb2));
+                        for (Process p : pipeline) {
+                            p.waitFor();
+                        }
+                    } catch (Exception e) {
+                        System.out.println("Pipeline execution failed");
+                    }
+                    continue;
+                }
+            }
             
             String redFile = null;
             String errFile = null;
