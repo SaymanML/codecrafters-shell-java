@@ -3,16 +3,17 @@ import java.util.Scanner;
 public class Main {
     public static void main(String[] args) throws Exception {
         
-        Scanner scanner = new Scanner(System.in);
+        Scanner sc = new Scanner(System.in);
+        
         while (true) {
             System.out.print("$ ");
             System.out.flush();
             
-            if (!scanner.hasNextLine()) {
+            if (!sc.hasNextLine()) {
                 break;
             }
             
-            String input = scanner.nextLine().trim();
+            String input = sc.nextLine().trim();
             if (input.isEmpty()) {
                 continue;
             }
