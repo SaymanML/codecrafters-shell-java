@@ -204,21 +204,15 @@ public class Main {
 
     private static void enableRawMode() {
         try {
-            ProcessBuilder pb = new ProcessBuilder("sh", "-c", "stty raw -echo");
-            pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
-            pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
-            pb.redirectError(ProcessBuilder.Redirect.INHERIT);
-            pb.start().waitFor();
+            String[] cmd = {"/bin/sh", "-c", "stty raw -echo </dev/tty"};
+            Runtime.getRuntime().exec(cmd).waitFor();
         } catch (Exception e) {}
     }
 
     private static void disableRawMode() {
         try {
-            ProcessBuilder pb = new ProcessBuilder("sh", "-c", "stty sane");
-            pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
-            pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
-            pb.redirectError(ProcessBuilder.Redirect.INHERIT);
-            pb.start().waitFor();
+            String[] cmd = {"/bin/sh", "-c", "stty sane </dev/tty"};
+            Runtime.getRuntime().exec(cmd).waitFor();
         } catch (Exception e) {}
     }
 
@@ -228,13 +222,14 @@ public class Main {
             StringBuilder sb = new StringBuilder();
             while (true) {
                 int c = System.in.read();
-                if (c == -1) {
-                    return null;
+                if (c == -1 || c == 4) { 
+                    if (sb.length() == 0) return null;
+                    System.out.print("\r\n");
+                    System.out.flush();
+                    return sb.toString();
                 }
                 
-                if (c == 4) { 
-                    if (sb.length() == 0) return null;
-                } else if (c == 9) { 
+                if (c == '\t') { 
                     String inputSoFar = sb.toString();
                     if (!inputSoFar.contains(" ") && !inputSoFar.isEmpty()) {
                         String match = null;
@@ -257,7 +252,7 @@ public class Main {
                         System.out.print("\u0007");
                         System.out.flush();
                     }
-                } else if (c == 13 || c == 10) { 
+                } else if (c == '\r' || c == '\n') { 
                     System.out.print("\r\n");
                     System.out.flush();
                     break;
