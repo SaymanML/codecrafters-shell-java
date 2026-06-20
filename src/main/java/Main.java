@@ -27,13 +27,22 @@ public class Main {
             String errFile = null;
             int redIdx = -1;
             int errIdx = -1;
+            boolean appendMode = false;
             
             for (int i = 0; i < tokens.size(); i++) {
                 String t = tokens.get(i);
-                if (t.equals(">") || t.equals("1>")) {
+                if (t.equals(">>") || t.equals("1>>")) {
                     if (i + 1 < tokens.size()) {
                         redFile = tokens.get(i + 1);
                         redIdx = i;
+                        appendMode = true;
+                        break;
+                    }
+                } else if (t.equals(">") || t.equals("1>")) {
+                    if (i + 1 < tokens.size()) {
+                        redFile = tokens.get(i + 1);
+                        redIdx = i;
+                        appendMode = false;
                         break;
                     }
                 } else if (t.equals("2>")) {
@@ -64,7 +73,7 @@ public class Main {
                     if (f.getParentFile() != null) {
                         f.getParentFile().mkdirs();
                     }
-                    fileOut = new PrintStream(new FileOutputStream(f, false));
+                    fileOut = new PrintStream(new FileOutputStream(f, appendMode));
                 } catch (Exception e) {
                     continue;
                 }
@@ -76,7 +85,7 @@ public class Main {
                     if (f.getParentFile() != null) {
                         f.getParentFile().mkdirs();
                     }
-                    FileOutputStream fos = new FileOutputStream(f, false);
+                    FileOutputStream fos = new FileOutputStream(f, true);
                     fos.close();
                 } catch (Exception e) {}
             }
@@ -142,7 +151,15 @@ public class Main {
                     try {
                         ProcessBuilder pb = new ProcessBuilder(cmdArgs);
                         if (redFile != null) {
-                            pb.redirectOutput(new File(redFile));
+                            File targetF = new File(redFile);
+                            if (targetF.getParentFile() != null) {
+                                targetF.getParentFile().mkdirs();
+                            }
+                            if (appendMode) {
+                                pb.redirectOutput(ProcessBuilder.Redirect.appendTo(targetF));
+                            } else {
+                                pb.redirectOutput(targetF);
+                            }
                             pb.redirectError(ProcessBuilder.Redirect.INHERIT);
                             pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
                         } else if (errFile != null) {
