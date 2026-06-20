@@ -3,17 +3,16 @@ import java.util.Scanner;
 public class Main {
     public static void main(String[] args) throws Exception {
         
-        Scanner sc = new Scanner(System.in);
-        
+        Scanner scanner = new Scanner(System.in);
         while (true) {
             System.out.print("$ ");
             System.out.flush();
             
-            if (!sc.hasNextLine()) {
+            if (!scanner.hasNextLine()) {
                 break;
             }
             
-            String input = sc.nextLine().trim();
+            String input = scanner.nextLine().trim();
             if (input.isEmpty()) {
                 continue;
             }
@@ -21,15 +20,16 @@ public class Main {
             String command = input.split(" ")[0];
             
             if (command.equals("exit")) {
-                String[] argsList = input.split(" ");
-                if (argsList.length > 1 && argsList[1].equals("0")) {
-                    System.exit(0);
+                System.exit(0);
+            } else if (command.equals("echo")) {
+                if (input.length() > 5) {
+                    System.out.println(input.substring(5));
                 } else {
-                    System.exit(0);
+                    System.out.println();
                 }
+                continue;
             }
             
-
             System.out.println(command + ": command not found");
         }
     }
