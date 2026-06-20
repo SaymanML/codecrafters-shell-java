@@ -1,5 +1,6 @@
 
-import java.util.Scanner;
+import java.io.File;
+import java.util.*;
 
 public class Main {
     public static void main(String[] args) {
@@ -19,9 +20,9 @@ public class Main {
             }
             
             String command = input.split(" ")[0];
+            
             if (command.equals("exit")) {
                 System.exit(0);
-
             } else if (command.equals("echo")) {
                 if (input.length() > 5) {
                     System.out.println(input.substring(5));
@@ -29,14 +30,31 @@ public class Main {
                     System.out.println();
                 }
                 continue;
-
             } else if (command.equals("type")) {
                 if (input.length() > 5) {
                     String target = input.substring(5).trim();
+                    
                     if (target.equals("exit") || target.equals("echo") || target.equals("type")) {
                         System.out.println(target + " is a shell builtin");
                     } else {
-                        System.out.println(target + ": not found");
+                        String pathVar = System.getenv("PATH");
+                        boolean found = false;
+                        
+                        if (pathVar != null) {
+                            String[] paths = pathVar.split(File.pathSeparator);
+                            for (String path : paths) {
+                                File file = new File(path, target);
+                                if (file.exists() && file.canExecute()) {
+                                    System.out.println(target + " is " + file.getAbsolutePath());
+                                    found = true;
+                                    break;
+                                }
+                            }
+                        }
+                        
+                        if (!found) {
+                            System.out.println(target + ": not found");
+                        }
                     }
                 } else {
                     System.out.println("type: missing operand");
