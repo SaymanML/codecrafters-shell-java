@@ -24,13 +24,22 @@ public class Main {
             }
             
             String redFile = null;
+            String errFile = null;
             int redIdx = -1;
+            int errIdx = -1;
+            
             for (int i = 0; i < tokens.size(); i++) {
                 String t = tokens.get(i);
                 if (t.equals(">") || t.equals("1>")) {
                     if (i + 1 < tokens.size()) {
                         redFile = tokens.get(i + 1);
                         redIdx = i;
+                        break;
+                    }
+                } else if (t.equals("2>")) {
+                    if (i + 1 < tokens.size()) {
+                        errFile = tokens.get(i + 1);
+                        errIdx = i;
                         break;
                     }
                 }
@@ -40,6 +49,9 @@ public class Main {
             if (redIdx != -1) {
                 cmdArgs.remove(redIdx + 1);
                 cmdArgs.remove(redIdx);
+            } else if (errIdx != -1) {
+                cmdArgs.remove(errIdx + 1);
+                cmdArgs.remove(errIdx);
             }
             
             String cmd = cmdArgs.get(0);
@@ -117,6 +129,10 @@ public class Main {
                         if (redFile != null) {
                             pb.redirectOutput(new File(redFile));
                             pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+                            pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
+                        } else if (errFile != null) {
+                            pb.redirectError(new File(errFile));
+                            pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
                             pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
                         } else {
                             pb.inheritIO();
