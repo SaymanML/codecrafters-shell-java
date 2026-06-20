@@ -1,10 +1,4 @@
-import java.util.Scanner;
 
-public class Main {
-    public static void main(String[] args) throws Exception {
-        
-        1. Code Without Comments
-Java
 import java.util.Scanner;
 
 public class Main {
