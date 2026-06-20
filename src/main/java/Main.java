@@ -23,21 +23,55 @@ public class Main {
                 continue;
             }
             
-            String cmd = tokens.get(0);
+            String redFile = null;
+            int redIdx = -1;
+            for (int i = 0; i < tokens.size(); i++) {
+                String t = tokens.get(i);
+                if (t.equals(">") || t.equals("1>")) {
+                    if (i + 1 < tokens.size()) {
+                        redFile = tokens.get(i + 1);
+                        redIdx = i;
+                        break;
+                    }
+                }
+            }
+            
+            List<String> cmdArgs = new ArrayList<>(tokens);
+            if (redIdx != -1) {
+                cmdArgs.remove(redIdx + 1);
+                cmdArgs.remove(redIdx);
+            }
+            
+            String cmd = cmdArgs.get(0);
+            PrintStream origOut = System.out;
+            PrintStream fileOut = null;
+            
+            if (redFile != null) {
+                try {
+                    fileOut = new PrintStream(new FileOutputStream(redFile, false));
+                } catch (Exception e) {
+                    continue;
+                }
+            }
             
             if (cmd.equals("exit")) {
+                if (fileOut != null) fileOut.close();
                 System.exit(0);
             } else if (cmd.equals("echo")) {
+                if (fileOut != null) System.setOut(fileOut);
                 StringBuilder sb = new StringBuilder();
-                for (int i = 1; i < tokens.size(); i++) {
-                    sb.append(tokens.get(i));
-                    if (i < tokens.size() - 1) sb.append(" ");
+                for (int i = 1; i < cmdArgs.size(); i++) {
+                    sb.append(cmdArgs.get(i));
+                    if (i < cmdArgs.size() - 1) sb.append(" ");
                 }
                 System.out.println(sb.toString());
+                System.setOut(origOut);
+                if (fileOut != null) fileOut.close();
                 continue;
             } else if (cmd.equals("type")) {
-                if (tokens.size() > 1) {
-                    String target = tokens.get(1);
+                if (fileOut != null) System.setOut(fileOut);
+                if (cmdArgs.size() > 1) {
+                    String target = cmdArgs.get(1);
                     if (target.equals("exit") || target.equals("echo") || target.equals("type")) {
                         System.out.println(target + " is a shell builtin");
                     } else {
@@ -61,6 +95,8 @@ public class Main {
                 } else {
                     System.out.println("type: missing operand");
                 }
+                System.setOut(origOut);
+                if (fileOut != null) fileOut.close();
                 continue;
             } else {
                 String envPath = System.getenv("PATH");
@@ -77,17 +113,26 @@ public class Main {
                 }
                 if (exeFile != null) {
                     try {
-                        ProcessBuilder pb = new ProcessBuilder(tokens);
-                        pb.inheritIO();
+                        ProcessBuilder pb = new ProcessBuilder(cmdArgs);
+                        if (redFile != null) {
+                            pb.redirectOutput(new File(redFile));
+                            pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+                            pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
+                        } else {
+                            pb.inheritIO();
+                        }
                         Process p = pb.start();
                         p.waitFor();
+                        if (fileOut != null) fileOut.close();
                         continue;
                     } catch (Exception e) {
                         System.out.println(cmd + ": command not found");
+                        if (fileOut != null) fileOut.close();
                         continue;
                     }
                 }
             }
+            if (fileOut != null) fileOut.close();
             System.out.println(cmd + ": command not found");
         }
     }
