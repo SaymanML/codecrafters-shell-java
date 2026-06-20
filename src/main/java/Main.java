@@ -9,28 +9,25 @@ public class Main {
         while (true) {
             System.out.print("$ ");
             
-            if (!sc.hasNextLine()) {
-                break;
-            }
+            if (!sc.hasNextLine()) break;
             
             String input = sc.nextLine();
-            
-            if (input.trim().isEmpty()) {
-                continue;
-            }
+            if (input.trim().isEmpty()) continue;
 
             String[] rawCommands = input.split("\\|");
             
             if (rawCommands.length == 1) {
-                String[] cmdArgs = rawCommands[0].trim().split("\\s+");
-                String command = cmdArgs[0];
+                List<String> cmdArgs = parseCommand(rawCommands[0].trim());
+                if (cmdArgs.isEmpty()) continue;
+                
+                String command = cmdArgs.get(0);
                 
                 if (command.equals("pwd")) {
                     System.out.println(System.getProperty("user.dir"));
                     continue;
                 } else if (command.equals("type")) {
-                    if (cmdArgs.length > 1) {
-                        String targetCmd = cmdArgs[1];
+                    if (cmdArgs.size() > 1) {
+                        String targetCmd = cmdArgs.get(1);
                         if (builtins.contains(targetCmd)) {
                             System.out.println(targetCmd + " is a shell builtin");
                         } else {
@@ -49,26 +46,26 @@ public class Main {
             List<ProcessBuilder> builders = new ArrayList<>();
 
             for (String rawCmd : rawCommands) {
-                String[] tokens = rawCmd.trim().split("\\s+");
+                List<String> tokens = parseCommand(rawCmd.trim());
                 List<String> finalArgs = new ArrayList<>();
                 String stdoutFile = null;
                 boolean appendStdout = false;
                 String stderrFile = null;
                 boolean appendStderr = false;
                 
-                for (int i = 0; i < tokens.length; i++) {
-                    String token = tokens[i];
+                for (int i = 0; i < tokens.size(); i++) {
+                    String token = tokens.get(i);
                     if (token.equals(">") || token.equals("1>")) {
-                        if (i + 1 < tokens.length) stdoutFile = tokens[++i];
+                        if (i + 1 < tokens.size()) stdoutFile = tokens.get(++i);
                         appendStdout = false;
                     } else if (token.equals(">>") || token.equals("1>>")) {
-                        if (i + 1 < tokens.length) stdoutFile = tokens[++i];
+                        if (i + 1 < tokens.size()) stdoutFile = tokens.get(++i);
                         appendStdout = true;
                     } else if (token.equals("2>")) {
-                        if (i + 1 < tokens.length) stderrFile = tokens[++i];
+                        if (i + 1 < tokens.size()) stderrFile = tokens.get(++i);
                         appendStderr = false;
                     } else if (token.equals("2>>")) {
-                        if (i + 1 < tokens.length) stderrFile = tokens[++i];
+                        if (i + 1 < tokens.size()) stderrFile = tokens.get(++i);
                         appendStderr = true;
                     } else {
                         finalArgs.add(token);
@@ -117,11 +114,49 @@ public class Main {
                 lastProcess.waitFor();
                 
             } catch (Exception e) {
-                System.out.println("raspberry pineapple");
+                List<String> errArgs = parseCommand(rawCommands[0].trim());
+                if (!errArgs.isEmpty()) {
+                    System.out.println(errArgs.get(0) + ": command not found");
+                }
             }
         }
         
         sc.close();
+    }
+
+    private static List<String> parseCommand(String cmd) {
+        List<String> tokens = new ArrayList<>();
+        StringBuilder sb = new StringBuilder();
+        boolean inSingle = false;
+        boolean inDouble = false;
+        boolean inToken = false;
+
+        for (int i = 0; i < cmd.length(); i++) {
+            char c = cmd.charAt(i);
+
+            if (c == '\'' && !inDouble) {
+                inSingle = !inSingle;
+                inToken = true;
+            } else if (c == '"' && !inSingle) {
+                inDouble = !inDouble;
+                inToken = true;
+            } else if (c == ' ' && !inSingle && !inDouble) {
+                if (inToken) {
+                    tokens.add(sb.toString());
+                    sb.setLength(0);
+                    inToken = false;
+                }
+            } else {
+                sb.append(c);
+                inToken = true;
+            }
+        }
+        
+        if (inToken) {
+            tokens.add(sb.toString());
+        }
+        
+        return tokens;
     }
 
     private static String getExecutablePath(String cmd) {
