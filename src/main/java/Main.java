@@ -236,34 +236,40 @@ public class Main {
         }
     }
 
-    private static void enableRawMode() {
+    private static boolean enableRawMode() {
         try {
-            String[] cmd = {"/bin/sh", "-c", "stty raw -echo </dev/tty"};
-            Runtime.getRuntime().exec(cmd).waitFor();
-        } catch (Exception e) {}
+            ProcessBuilder pb = new ProcessBuilder("sh", "-c", "stty raw -echo");
+            pb.inheritIO();
+            return pb.start().waitFor() == 0;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     private static void disableRawMode() {
         try {
-            String[] cmd = {"/bin/sh", "-c", "stty sane </dev/tty"};
-            Runtime.getRuntime().exec(cmd).waitFor();
+            ProcessBuilder pb = new ProcessBuilder("sh", "-c", "stty sane");
+            pb.inheritIO();
+            pb.start().waitFor();
         } catch (Exception e) {}
     }
 
     private static String readLineWithTabComplete() {
-        enableRawMode();
+        boolean isRaw = enableRawMode();
         try {
             StringBuilder sb = new StringBuilder();
             while (true) {
                 int c = System.in.read();
                 if (c == -1 || c == 4) { 
                     if (sb.length() == 0) return null;
-                    System.out.print("\r\n");
-                    System.out.flush();
+                    if (isRaw) {
+                        System.out.print("\r\n");
+                        System.out.flush();
+                    }
                     return sb.toString();
                 }
                 
-                if (c == '\t') { 
+                if (isRaw && c == '\t') { 
                     String inputSoFar = sb.toString();
                     if (!inputSoFar.contains(" ") && !inputSoFar.isEmpty()) {
                         String match = null;
@@ -286,27 +292,43 @@ public class Main {
                         System.out.print("\u0007");
                         System.out.flush();
                     }
-                } else if (c == '\r' || c == '\n') { 
-                    System.out.print("\r\n");
-                    System.out.flush();
+                } else if (c == '\n') { 
+                    if (isRaw) {
+                        System.out.print("\r\n");
+                        System.out.flush();
+                    }
                     break;
-                } else if (c == 127 || c == 8) { 
+                } else if (c == '\r') {
+                    if (isRaw) {
+                        System.out.print("\r\n");
+                        System.out.flush();
+                        break;
+                    }
+                } else if (isRaw && (c == 127 || c == 8)) { 
                     if (sb.length() > 0) {
                         sb.setLength(sb.length() - 1);
                         System.out.print("\b \b");
                         System.out.flush();
                     }
+                } else if (!isRaw && (c == 127 || c == 8)) { 
+                    if (sb.length() > 0) {
+                        sb.setLength(sb.length() - 1);
+                    }
                 } else {
                     sb.append((char) c);
-                    System.out.print((char) c);
-                    System.out.flush();
+                    if (isRaw) {
+                        System.out.print((char) c);
+                        System.out.flush();
+                    }
                 }
             }
             return sb.toString();
         } catch (Exception e) {
             return null;
         } finally {
-            disableRawMode();
+            if (isRaw) {
+                disableRawMode();
+            }
         }
     }
 
