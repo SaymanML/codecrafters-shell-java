@@ -96,10 +96,12 @@ public class Main {
         List<String> res = new ArrayList<>();
         StringBuilder cur = new StringBuilder();
         boolean inSq = false;
+        boolean inDq = false;
         boolean content = false;
 
         for (int i = 0; i < raw.length(); i++) {
             char c = raw.charAt(i);
+            
             if (inSq) {
                 if (c == '\'') {
                     inSq = false;
@@ -107,9 +109,19 @@ public class Main {
                     cur.append(c);
                     content = true;
                 }
+            } else if (inDq) {
+                if (c == '"') {
+                    inDq = false;
+                } else {
+                    cur.append(c);
+                    content = true;
+                }
             } else {
                 if (c == '\'') {
                     inSq = true;
+                    content = true;
+                } else if (c == '"') {
+                    inDq = true;
                     content = true;
                 } else if (Character.isWhitespace(c)) {
                     if (content) {
