@@ -28,6 +28,7 @@ public class Main {
             int redIdx = -1;
             int errIdx = -1;
             boolean appendMode = false;
+            boolean errAppendMode = false;
             
             for (int i = 0; i < tokens.size(); i++) {
                 String t = tokens.get(i);
@@ -45,10 +46,18 @@ public class Main {
                         appendMode = false;
                         break;
                     }
+                } else if (t.equals("2>>")) {
+                    if (i + 1 < tokens.size()) {
+                        errFile = tokens.get(i + 1);
+                        errIdx = i;
+                        errAppendMode = true;
+                        break;
+                    }
                 } else if (t.equals("2>")) {
                     if (i + 1 < tokens.size()) {
                         errFile = tokens.get(i + 1);
                         errIdx = i;
+                        errAppendMode = false;
                         break;
                     }
                 }
@@ -85,7 +94,7 @@ public class Main {
                     if (f.getParentFile() != null) {
                         f.getParentFile().mkdirs();
                     }
-                    FileOutputStream fos = new FileOutputStream(f, true);
+                    FileOutputStream fos = new FileOutputStream(f, errAppendMode);
                     fos.close();
                 } catch (Exception e) {}
             }
@@ -163,7 +172,15 @@ public class Main {
                             pb.redirectError(ProcessBuilder.Redirect.INHERIT);
                             pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
                         } else if (errFile != null) {
-                            pb.redirectError(new File(errFile));
+                            File targetErrF = new File(errFile);
+                            if (targetErrF.getParentFile() != null) {
+                                targetErrF.getParentFile().mkdirs();
+                            }
+                            if (errAppendMode) {
+                                pb.redirectError(ProcessBuilder.Redirect.appendTo(targetErrF));
+                            } else {
+                                pb.redirectError(targetErrF);
+                            }
                             pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
                             pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
                         } else {
