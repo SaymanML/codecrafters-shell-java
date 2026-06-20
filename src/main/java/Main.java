@@ -4,8 +4,6 @@ import java.util.*;
 public class Main {
     public static void main(String[] args) {
         Scanner sc = new Scanner(System.in);
-        
-        // Define the builtins our shell currently supports
         Set<String> builtins = new HashSet<>(Arrays.asList("echo", "exit", "type", "pwd"));
 
         while (true) {
@@ -23,26 +21,19 @@ public class Main {
 
             String[] rawCommands = input.split("\\|");
             
-            // --- BUILTIN CHECK ---
             if (rawCommands.length == 1) {
                 String[] cmdArgs = rawCommands[0].trim().split("\\s+");
                 String command = cmdArgs[0];
                 
-                // Handle 'pwd' builtin
                 if (command.equals("pwd")) {
                     System.out.println(System.getProperty("user.dir"));
                     continue;
-                } 
-                // Handle 'type' builtin
-                else if (command.equals("type")) {
+                } else if (command.equals("type")) {
                     if (cmdArgs.length > 1) {
                         String targetCmd = cmdArgs[1];
-                        
-                        // Check if the target is a known builtin
                         if (builtins.contains(targetCmd)) {
                             System.out.println(targetCmd + " is a shell builtin");
                         } else {
-                            // If not a builtin, check if it exists in the system PATH
                             String path = getExecutablePath(targetCmd);
                             if (path != null) {
                                 System.out.println(targetCmd + " is " + path);
@@ -51,19 +42,57 @@ public class Main {
                             }
                         }
                     }
-                    continue; // Skip external execution since 'type' is handled
+                    continue;
                 }
             }
 
-            // --- EXTERNAL COMMAND / PIPELINE EXECUTION ---
             List<ProcessBuilder> builders = new ArrayList<>();
 
             for (String rawCmd : rawCommands) {
-                String[] cmdArgs = rawCmd.trim().split("\\s+");
-                ProcessBuilder pb = new ProcessBuilder(cmdArgs);
-                pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+                String[] tokens = rawCmd.trim().split("\\s+");
+                List<String> finalArgs = new ArrayList<>();
+                String stdoutFile = null;
+                boolean appendStdout = false;
+                String stderrFile = null;
+                boolean appendStderr = false;
+                
+                for (int i = 0; i < tokens.length; i++) {
+                    String token = tokens[i];
+                    if (token.equals(">") || token.equals("1>")) {
+                        if (i + 1 < tokens.length) stdoutFile = tokens[++i];
+                        appendStdout = false;
+                    } else if (token.equals(">>") || token.equals("1>>")) {
+                        if (i + 1 < tokens.length) stdoutFile = tokens[++i];
+                        appendStdout = true;
+                    } else if (token.equals("2>")) {
+                        if (i + 1 < tokens.length) stderrFile = tokens[++i];
+                        appendStderr = false;
+                    } else if (token.equals("2>>")) {
+                        if (i + 1 < tokens.length) stderrFile = tokens[++i];
+                        appendStderr = true;
+                    } else {
+                        finalArgs.add(token);
+                    }
+                }
+
+                if (finalArgs.isEmpty()) continue;
+
+                ProcessBuilder pb = new ProcessBuilder(finalArgs);
+                
+                if (stdoutFile != null) {
+                    pb.redirectOutput(appendStdout ? ProcessBuilder.Redirect.appendTo(new File(stdoutFile)) : new File(stdoutFile));
+                }
+                
+                if (stderrFile != null) {
+                    pb.redirectError(appendStderr ? ProcessBuilder.Redirect.appendTo(new File(stderrFile)) : new File(stderrFile));
+                } else {
+                    pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+                }
+                
                 builders.add(pb);
             }
+
+            if (builders.isEmpty()) continue;
 
             try {
                 Process lastProcess;
@@ -75,16 +104,17 @@ public class Main {
                     lastProcess = processes.get(processes.size() - 1);
                 }
                 
-                BufferedReader reader = new BufferedReader(new InputStreamReader(lastProcess.getInputStream()));
-                String line;
-                while ((line = reader.readLine()) != null) {
-                    System.out.println(line);
+                if (lastProcess.getInputStream() != null) {
+                    BufferedReader reader = new BufferedReader(new InputStreamReader(lastProcess.getInputStream()));
+                    String line;
+                    while ((line = reader.readLine()) != null) {
+                        System.out.println(line);
+                    }
                 }
                 
                 lastProcess.waitFor();
                 
             } catch (Exception e) {
-                // Ignore the error output for invalid commands to match standard shell behavior closely
                 System.out.println(rawCommands[0].trim().split("\\s+")[0] + ": command not found");
             }
         }
@@ -92,9 +122,6 @@ public class Main {
         sc.close();
     }
 
-    /**
-     * Helper method to find the absolute path of a command in the system PATH.
-     */
     private static String getExecutablePath(String cmd) {
         String pathEnv = System.getenv("PATH");
         if (pathEnv != null) {
