@@ -1,5 +1,4 @@
-import java.io.File;
-import java.util.Scanner;
+import java.util.*;
 
 public class Main {
     public static void main(String[] args) {
@@ -18,7 +17,8 @@ public class Main {
                 continue;
             }
             
-            String cmd = rawIn.split(" ")[0];
+            String[] tokens = rawIn.split("\\s+");
+            String cmd = tokens[0];
             
             if (cmd.equals("exit")) {
                 System.exit(0);
@@ -59,11 +59,36 @@ public class Main {
                     System.out.println("type: missing operand");
                 }
                 continue;
+            } else {
+                String envPath = System.getenv("PATH");
+                File exeFile = null;
+                
+                if (envPath != null) {
+                    String[] dirs = envPath.split(File.pathSeparator);
+                    for (String dir : dirs) {
+                        File f = new File(dir, cmd);
+                        if (f.exists() && f.canExecute()) {
+                            exeFile = f;
+                            break;
+                        }
+                    }
+                }
+                
+                if (exeFile != null) {
+                    try {
+                        ProcessBuilder pb = new ProcessBuilder(tokens);
+                        pb.inheritIO();
+                        Process p = pb.start();
+                        p.waitFor();
+                        continue;
+                    } catch (Exception e) {
+                        System.out.println(cmd + ": command not found");
+                        continue;
+                    }
+                }
             }
             
             System.out.println(cmd + ": command not found");
         }
-        
-        sc.close();
     }
 }
