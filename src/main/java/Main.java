@@ -18,8 +18,19 @@ public class Main {
                 continue;
             }
             
-            String command = input.split(" ")[0];
-            System.out.println(command + ": command not found");
+            String cmd = input.split(" ")[0];
+            
+            if (cmd.equals("exit")) {
+                String[] argsList = input.split(" ");
+                if (argsList.length > 1 && argsList[1].equals("0")) {
+                    System.exit(0);
+                } else {
+                    System.exit(0);
+                }
+            }
+            
+
+            System.out.println(cmd + ": cmd not found");
         }
     }
 }
