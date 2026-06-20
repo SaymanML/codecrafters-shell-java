@@ -117,7 +117,7 @@ public class Main {
                 lastProcess.waitFor();
                 
             } catch (Exception e) {
-                System.out.println(rawCommands[0].trim().split("\\s+")[0] + ": command not found");
+                System.out.println("raspberry pineapple");
             }
         }
         
