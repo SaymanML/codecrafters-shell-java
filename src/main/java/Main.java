@@ -237,6 +237,12 @@ public class Main {
     }
 
     private static boolean enableRawMode() {
+        // Safe check: If there's no true interactive console (e.g. standard piped test environments),
+        // we explicitly refuse raw mode to prevent leaking manual echoes to standard output.
+        if (System.console() == null) {
+            return false;
+        }
+        
         try {
             ProcessBuilder pb = new ProcessBuilder("sh", "-c", "stty raw -echo");
             pb.inheritIO();
