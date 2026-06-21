@@ -21,7 +21,6 @@ public class Main {
     }
 
     static List<Job> backgroundJobs = new ArrayList<>();
-    // Make currentDir a static variable so built-ins like `cd` properly persist directory changes globally
     static Path currentDir = Paths.get("").toAbsolutePath();
 
     public static void main(String[] args) {
@@ -88,7 +87,11 @@ public class Main {
             String[] rawCommands = rawCommandsList.toArray(new String[0]);
             
             boolean runInBackground = false;
-            byte[] currentInput = new byte[0]; // Carries stdout buffer to the next command's stdin
+            
+            // New Concurrent Pipeline Management Variables
+            Object prevOutput = null; // Carries either byte[] (from builtins) or Process (from external commands)
+            List<Process> activeProcesses = new ArrayList<>();
+            List<Thread> activePumpers = new ArrayList<>();
             Process lastProcess = null;
 
             for (int j = 0; j < rawCommands.length; j++) {
@@ -132,6 +135,13 @@ public class Main {
                 
                 if (builtins.contains(command)) {
                     // Built-ins Evaluation
+                    
+                    // If the previous command was external, we aren't reading it (built-ins ignore stdin).
+                    // Close its stdout stream safely so we don't leave hanging pipes.
+                    if (prevOutput instanceof Process) {
+                        try { ((Process) prevOutput).getInputStream().close(); } catch (Exception e) {}
+                    }
+
                     if (stdoutFile != null) ensureFile(stdoutFile, appendStdout);
                     if (stderrFile != null) ensureFile(stderrFile, appendStderr);
 
@@ -206,19 +216,19 @@ public class Main {
                         }
                     }
                     
-                    // Routing logic: route the result buffer down the pipeline
+                    // Routing logic: evaluate and dump the resulting byte buffer
                     if (outStr != null) {
                         if (stdoutFile != null) {
                             writeOutput(outStr, stdoutFile, appendStdout);
+                            prevOutput = new byte[0];
                         } else if (isLast) {
                             System.out.println(outStr);
+                            prevOutput = new byte[0];
                         } else {
-                            currentInput = (outStr + "\n").getBytes();
+                            prevOutput = (outStr + "\n").getBytes();
                         }
                     } else {
-                        if (!isLast && stdoutFile == null) {
-                            currentInput = new byte[0]; // Reset buffered stream mapping if step produces nothing (e.g. cd)
-                        }
+                        prevOutput = new byte[0];
                     }
                     
                     lastProcess = null;
@@ -250,53 +260,75 @@ public class Main {
                     
                     try {
                         Process p = pb.start();
-                        
-                        // Push captured buffer from the previous command to the current one
-                        if (j > 0) {
-                            OutputStream pos = p.getOutputStream();
-                            if (currentInput != null && currentInput.length > 0) {
-                                pos.write(currentInput);
-                            }
-                            pos.flush();
-                            pos.close(); // Signal stream end
-                        }
-                        
-                        // Funnel stdout into currentInput for the next pipeline command to digest
-                        if (!isLast && stdoutFile == null) {
-                            ByteArrayOutputStream baos = new ByteArrayOutputStream();
-                            InputStream pis = p.getInputStream();
-                            byte[] buf = new byte[8192];
-                            int read;
-                            while ((read = pis.read(buf)) != -1) {
-                                baos.write(buf, 0, read);
-                            }
-                            currentInput = baos.toByteArray();
-                        }
-                        
-                        if (!(isLast && runInBackground)) {
-                            p.waitFor();
-                        }
-                        
+                        activeProcesses.add(p);
                         lastProcess = p;
                         
+                        // Set up streams safely connecting output from previous to the current
+                        if (j > 0) {
+                            if (prevOutput instanceof byte[]) {
+                                byte[] data = (byte[]) prevOutput;
+                                OutputStream pos = p.getOutputStream();
+                                if (data != null && data.length > 0) {
+                                    pos.write(data);
+                                }
+                                pos.flush();
+                                pos.close(); 
+                            } else if (prevOutput instanceof Process) {
+                                Process prevP = (Process) prevOutput;
+                                InputStream pis = prevP.getInputStream();
+                                OutputStream pos = p.getOutputStream();
+                                
+                                // Create concurrent pumping threads
+                                Thread pumper = new Thread(() -> {
+                                    try {
+                                        byte[] buffer = new byte[8192];
+                                        int read;
+                                        while ((read = pis.read(buffer)) != -1) {
+                                            pos.write(buffer, 0, read);
+                                            pos.flush(); // Crucial to prevent blocking
+                                        }
+                                    } catch (IOException e) {
+                                        // End pipe broke (e.g. `head` exited). 
+                                        // This destroys the source process, correctly simulating SIGPIPE!
+                                        prevP.destroy();
+                                    } finally {
+                                        try { pos.close(); } catch (Exception e) {}
+                                        try { pis.close(); } catch (Exception e) {}
+                                    }
+                                });
+                                pumper.start();
+                                activePumpers.add(pumper);
+                            } else {
+                                p.getOutputStream().close();
+                            }
+                        }
+                        
+                        prevOutput = p; // Register the active process to hand to the next loop iteration
+
                     } catch (IOException e) {
                         System.out.println(command + ": command not found");
                         break; 
-                    } catch (InterruptedException e) {
-                        Thread.currentThread().interrupt();
                     }
                 }
             }
 
             if (runInBackground && lastProcess != null) {
                 int maxId = 0;
-                for (Job j : backgroundJobs) {
-                    if (j.id > maxId) maxId = j.id;
+                for (Job jb : backgroundJobs) {
+                    if (jb.id > maxId) maxId = jb.id;
                 }
                 int jobId = maxId + 1;
                 
                 backgroundJobs.add(new Job(jobId, (int)lastProcess.pid(), lastProcess, input.trim(), "Running"));
                 System.out.println("[" + jobId + "] " + lastProcess.pid());
+            } else {
+                // Foreground jobs: block main thread until streams are fully exhausted and tasks complete
+                for (Thread t : activePumpers) {
+                    try { t.join(); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+                }
+                for (Process p : activeProcesses) {
+                    try { p.waitFor(); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+                }
             }
         }
         
