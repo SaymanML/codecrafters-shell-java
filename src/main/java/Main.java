@@ -5,7 +5,10 @@ import java.nio.file.*;
 public class Main {
     public static void main(String[] args) {
         Scanner sc = new Scanner(System.in);
-        Set<String> builtins = new HashSet<>(Arrays.asList("echo", "exit", "type", "pwd"));
+        Set<String> builtins = new HashSet<>(Arrays.asList("echo", "exit", "type", "pwd", "cd"));
+        
+        // Track the current working directory of the shell
+        Path currentDir = Paths.get("").toAbsolutePath();
 
         while (true) {
             System.out.print("$ ");
@@ -65,8 +68,23 @@ public class Main {
                         String out = String.join(" ", cmdArgs.subList(1, cmdArgs.size()));
                         writeOutput(out, stdoutFile, appendStdout);
                     } else if (command.equals("pwd")) {
-                        String out = Paths.get("").toAbsolutePath().normalize().toString();
+                        String out = currentDir.toString();
                         writeOutput(out, stdoutFile, appendStdout);
+                    } else if (command.equals("cd")) {
+                        if (cmdArgs.size() > 1) {
+                            String dirArg = cmdArgs.get(1);
+                            Path newDir = Paths.get(dirArg);
+                            if (Files.isDirectory(newDir)) {
+                                currentDir = newDir.normalize();
+                            } else {
+                                String errorMsg = "cd: " + dirArg + ": No such file or directory";
+                                if (stderrFile != null) {
+                                    writeOutput(errorMsg, stderrFile, appendStderr);
+                                } else {
+                                    System.out.println(errorMsg);
+                                }
+                            }
+                        }
                     } else if (command.equals("type")) {
                         if (cmdArgs.size() > 1) {
                             String targetCmd = cmdArgs.get(1);
@@ -120,6 +138,7 @@ public class Main {
                 if (finalArgs.isEmpty()) continue;
 
                 ProcessBuilder pb = new ProcessBuilder(finalArgs);
+                pb.directory(currentDir.toFile()); // Update execution directory
                 
                 if (stdoutFile != null) {
                     File file = new File(stdoutFile);
