@@ -7,12 +7,14 @@ public class Main {
     static class Job {
         int id;
         int pid;
+        Process process;
         String command;
         String status;
 
-        public Job(int id, int pid, String command, String status) {
+        public Job(int id, int pid, Process process, String command, String status) {
             this.id = id;
             this.pid = pid;
+            this.process = process;
             this.command = command;
             this.status = status;
         }
@@ -138,11 +140,29 @@ public class Main {
                         }
                     } else if (command.equals("jobs")) {
                         List<String> jobLines = new ArrayList<>();
+                        Iterator<Job> iterator = backgroundJobs.iterator();
                         int numJobs = backgroundJobs.size();
-                        for (int k = 0; k < numJobs; k++) {
-                            Job job = backgroundJobs.get(k);
+                        int k = 0;
+                        
+                        while (iterator.hasNext()) {
+                            Job job = iterator.next();
                             String marker = (k == numJobs - 1) ? "+" : (k == numJobs - 2) ? "-" : " ";
-                            jobLines.add(String.format("[%d]%s  %-24s%s", job.id, marker, job.status, job.command));
+                            
+                            // Check if the process has exited
+                            if (!job.process.isAlive()) {
+                                job.status = "Done";
+                                String cmdStr = job.command;
+                                // Remove the trailing ampersand for Done jobs
+                                int lastAmp = cmdStr.lastIndexOf('&');
+                                if (lastAmp != -1) {
+                                    cmdStr = cmdStr.substring(0, lastAmp).trim();
+                                }
+                                jobLines.add(String.format("[%d]%s  %-24s%s", job.id, marker, job.status, cmdStr));
+                                iterator.remove(); // Reap the process so it won't be shown again
+                            } else {
+                                jobLines.add(String.format("[%d]%s  %-24s%s", job.id, marker, job.status, job.command));
+                            }
+                            k++;
                         }
                         if (!jobLines.isEmpty()) {
                             writeOutput(String.join("\n", jobLines), stdoutFile, appendStdout);
@@ -232,8 +252,13 @@ public class Main {
                 
                 // If the command is a background job, print its PID and don't block
                 if (runInBackground) {
-                    int jobId = backgroundJobs.size() + 1;
-                    backgroundJobs.add(new Job(jobId, (int)lastProcess.pid(), input.trim(), "Running"));
+                    int maxId = 0;
+                    for (Job j : backgroundJobs) {
+                        if (j.id > maxId) maxId = j.id;
+                    }
+                    int jobId = maxId + 1;
+                    
+                    backgroundJobs.add(new Job(jobId, (int)lastProcess.pid(), lastProcess, input.trim(), "Running"));
                     System.out.println("[" + jobId + "] " + lastProcess.pid());
                 } else {
                     // Since stdout/stderr are now inherited, we no longer need to manually read from streams
