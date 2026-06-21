@@ -5,7 +5,7 @@ import java.nio.file.*;
 public class Main {
     public static void main(String[] args) {
         Scanner sc = new Scanner(System.in);
-        // Added "jobs" to the set of builtins
+
         Set<String> builtins = new HashSet<>(Arrays.asList("echo", "exit", "type", "pwd", "cd", "jobs"));
         
         // Track dir
@@ -23,6 +23,12 @@ public class Main {
             
             if (rawCommands.length == 1) {
                 List<String> tokens = parseCommand(rawCommands[0].trim());
+                
+                // Strip the background execution token if present
+                if (!tokens.isEmpty() && tokens.get(tokens.size() - 1).equals("&")) {
+                    tokens.remove(tokens.size() - 1);
+                }
+                
                 List<String> cmdArgs = new ArrayList<>();
                 String stdoutFile = null;
                 boolean appendStdout = false;
@@ -121,9 +127,18 @@ public class Main {
             }
 
             List<ProcessBuilder> builders = new ArrayList<>();
+            boolean runInBackground = false;
 
-            for (String rawCmd : rawCommands) {
+            for (int j = 0; j < rawCommands.length; j++) {
+                String rawCmd = rawCommands[j];
                 List<String> tokens = parseCommand(rawCmd.trim());
+                
+                // Check if the very last token in the pipeline is '&'
+                if (j == rawCommands.length - 1 && !tokens.isEmpty() && tokens.get(tokens.size() - 1).equals("&")) {
+                    runInBackground = true;
+                    tokens.remove(tokens.size() - 1);
+                }
+                
                 List<String> finalArgs = new ArrayList<>();
                 String stdoutFile = null;
                 boolean appendStdout = false;
@@ -181,20 +196,29 @@ public class Main {
                     lastProcess = processes.get(processes.size() - 1);
                 }
                 
-                if (lastProcess.getInputStream() != null) {
-                    BufferedReader reader = new BufferedReader(new InputStreamReader(lastProcess.getInputStream()));
-                    String line;
-                    while ((line = reader.readLine()) != null) {
-                        System.out.println(line);
+                // If the command is a background job, print its PID and don't block
+                if (runInBackground) {
+                    System.out.println("[1] " + lastProcess.pid());
+                } else {
+                    if (lastProcess.getInputStream() != null) {
+                        BufferedReader reader = new BufferedReader(new InputStreamReader(lastProcess.getInputStream()));
+                        String line;
+                        while ((line = reader.readLine()) != null) {
+                            System.out.println(line);
+                        }
                     }
+                    lastProcess.waitFor();
                 }
-                
-                lastProcess.waitFor();
                 
             } catch (Exception e) {
                 List<String> errArgs = parseCommand(rawCommands[0].trim());
                 if (!errArgs.isEmpty()) {
-                    System.out.println(errArgs.get(0) + ": command not found");
+                    if (errArgs.get(errArgs.size() - 1).equals("&")) {
+                        errArgs.remove(errArgs.size() - 1);
+                    }
+                    if (!errArgs.isEmpty()) {
+                        System.out.println(errArgs.get(0) + ": command not found");
+                    }
                 }
             }
         }
