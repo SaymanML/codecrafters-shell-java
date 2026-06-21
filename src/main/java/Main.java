@@ -279,7 +279,7 @@ public class Main {
                     for (Job j : backgroundJobs) {
                         if (j.id > maxId) maxId = j.id;
                     }
-                    int jobId = maxId + 1;
+                    int jobId = maxId + 1; // Recycling Job Numbers Logic
                     
                     backgroundJobs.add(new Job(jobId, (int)lastProcess.pid(), lastProcess, input.trim(), "Running"));
                     System.out.println("[" + jobId + "] " + lastProcess.pid());
