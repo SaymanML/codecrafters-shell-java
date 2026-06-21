@@ -26,8 +26,6 @@ public class Main {
         Scanner sc = new Scanner(System.in);
 
         Set<String> builtins = new HashSet<>(Arrays.asList("echo", "exit", "type", "pwd", "cd", "jobs"));
-        
-        // Track dir
         Path currentDir = Paths.get("").toAbsolutePath();
 
         while (true) {
@@ -43,13 +41,12 @@ public class Main {
                 if (!job.process.isAlive()) {
                     job.status = "Done";
                     String cmdStr = job.command;
-                    // Remove the trailing ampersand for Done jobs
                     int lastAmp = cmdStr.lastIndexOf('&');
                     if (lastAmp != -1) {
                         cmdStr = cmdStr.substring(0, lastAmp).trim();
                     }
                     System.out.println(String.format("[%d]%s  %-24s%s", job.id, marker, job.status, cmdStr));
-                    autoIt.remove(); // Reap the process
+                    autoIt.remove(); 
                 }
                 index++;
             }
@@ -61,12 +58,37 @@ public class Main {
             String input = sc.nextLine();
             if (input.trim().isEmpty()) continue;
 
-            String[] rawCommands = input.split("\\|");
+            // Quote-aware splitting for pipes
+            List<String> rawCommandsList = new ArrayList<>();
+            StringBuilder currentCmd = new StringBuilder();
+            boolean inSingle = false;
+            boolean inDouble = false;
+            for (int i = 0; i < input.length(); i++) {
+                char c = input.charAt(i);
+                if (c == '\\' && !inSingle) {
+                    currentCmd.append(c);
+                    if (i + 1 < input.length()) {
+                        currentCmd.append(input.charAt(++i));
+                    }
+                } else if (c == '\'' && !inDouble) {
+                    inSingle = !inSingle;
+                    currentCmd.append(c);
+                } else if (c == '"' && !inSingle) {
+                    inDouble = !inDouble;
+                    currentCmd.append(c);
+                } else if (c == '|' && !inSingle && !inDouble) {
+                    rawCommandsList.add(currentCmd.toString());
+                    currentCmd.setLength(0);
+                } else {
+                    currentCmd.append(c);
+                }
+            }
+            rawCommandsList.add(currentCmd.toString());
+            String[] rawCommands = rawCommandsList.toArray(new String[0]);
             
             if (rawCommands.length == 1) {
                 List<String> tokens = parseCommand(rawCommands[0].trim());
                 
-                // Strip the background execution token if present
                 if (!tokens.isEmpty() && tokens.get(tokens.size() - 1).equals("&")) {
                     tokens.remove(tokens.size() - 1);
                 }
@@ -109,8 +131,7 @@ public class Main {
                         if (cmdArgs.size() > 1) {
                             try {
                                 status = Integer.parseInt(cmdArgs.get(1));
-                            } catch (NumberFormatException e) {
-                            }
+                            } catch (NumberFormatException e) {}
                         }
                         System.exit(status);
                     } else if (command.equals("echo")) {
@@ -122,16 +143,12 @@ public class Main {
                     } else if (command.equals("cd")) {
                         if (cmdArgs.size() > 1) {
                             String dirArg = cmdArgs.get(1);
-                            
-                            // Expand tilde
                             if (dirArg.startsWith("~")) {
                                 String home = System.getenv("HOME");
                                 if (home != null) {
                                     dirArg = home + dirArg.substring(1);
                                 }
                             }
-
-                            // Resolve path
                             Path newDir = currentDir.resolve(dirArg).normalize();
                             
                             if (Files.isDirectory(newDir)) {
@@ -171,17 +188,15 @@ public class Main {
                             Job job = iterator.next();
                             String marker = (k == numJobs - 1) ? "+" : (k == numJobs - 2) ? "-" : " ";
                             
-                            // Check if the process has exited
                             if (!job.process.isAlive()) {
                                 job.status = "Done";
                                 String cmdStr = job.command;
-                                // Remove the trailing ampersand for Done jobs
                                 int lastAmp = cmdStr.lastIndexOf('&');
                                 if (lastAmp != -1) {
                                     cmdStr = cmdStr.substring(0, lastAmp).trim();
                                 }
                                 jobLines.add(String.format("[%d]%s  %-24s%s", job.id, marker, job.status, cmdStr));
-                                iterator.remove(); // Reap the process so it won't be shown again
+                                iterator.remove(); 
                             } else {
                                 jobLines.add(String.format("[%d]%s  %-24s%s", job.id, marker, job.status, job.command));
                             }
@@ -202,7 +217,6 @@ public class Main {
                 String rawCmd = rawCommands[j];
                 List<String> tokens = parseCommand(rawCmd.trim());
                 
-                // Check if the very last token in the pipeline is '&'
                 if (j == rawCommands.length - 1 && !tokens.isEmpty() && tokens.get(tokens.size() - 1).equals("&")) {
                     runInBackground = true;
                     tokens.remove(tokens.size() - 1);
@@ -236,9 +250,8 @@ public class Main {
                 if (finalArgs.isEmpty()) continue;
 
                 ProcessBuilder pb = new ProcessBuilder(finalArgs);
-                pb.directory(currentDir.toFile()); // Update dir
+                pb.directory(currentDir.toFile());
                 
-                // Inherit standard input for the very first command in the pipeline
                 if (j == 0) {
                     pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
                 }
@@ -247,7 +260,6 @@ public class Main {
                     File file = new File(stdoutFile);
                     pb.redirectOutput(appendStdout ? ProcessBuilder.Redirect.appendTo(file) : ProcessBuilder.Redirect.to(file));
                 } else if (j == rawCommands.length - 1) {
-                    // Inherit standard output for the last command in the pipeline (or the only command)
                     pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
                 }
                 
@@ -269,33 +281,34 @@ public class Main {
                 if (builders.size() == 1) {
                     lastProcess = builders.get(0).start();
                 } else {
+                    // Java's startPipeline correctly binds outputs to inputs natively
                     List<Process> processes = ProcessBuilder.startPipeline(builders);
                     lastProcess = processes.get(processes.size() - 1);
                 }
                 
-                // If the command is a background job, print its PID and don't block
                 if (runInBackground) {
                     int maxId = 0;
                     for (Job j : backgroundJobs) {
                         if (j.id > maxId) maxId = j.id;
                     }
-                    int jobId = maxId + 1; // Recycling Job Numbers Logic
+                    int jobId = maxId + 1;
                     
                     backgroundJobs.add(new Job(jobId, (int)lastProcess.pid(), lastProcess, input.trim(), "Running"));
                     System.out.println("[" + jobId + "] " + lastProcess.pid());
                 } else {
-                    // Since stdout/stderr are now inherited, we no longer need to manually read from streams
                     lastProcess.waitFor();
                 }
                 
             } catch (Exception e) {
-                List<String> errArgs = parseCommand(rawCommands[0].trim());
-                if (!errArgs.isEmpty()) {
-                    if (errArgs.get(errArgs.size() - 1).equals("&")) {
-                        errArgs.remove(errArgs.size() - 1);
-                    }
+                // Pinpoint exactly which command broke the pipeline
+                for (String rawCmd : rawCommands) {
+                    List<String> errArgs = parseCommand(rawCmd.trim());
                     if (!errArgs.isEmpty()) {
-                        System.out.println(errArgs.get(0) + ": command not found");
+                        String cmd = errArgs.get(0);
+                        if (!builtins.contains(cmd) && getExecutablePath(cmd) == null) {
+                            System.out.println(cmd + ": command not found");
+                            break;
+                        }
                     }
                 }
             }
@@ -338,28 +351,25 @@ public class Main {
 
             if (c == '\\') {
                 if (inSingle) {
-                    // Literal chars
                     sb.append(c);
                     inToken = true;
                 } else if (inDouble) {
-                    // Escape chars
                     if (i + 1 < cmd.length()) {
                         char next = cmd.charAt(i + 1);
                         if (next == '\\' || next == '"' || next == '$' || next == '`' || next == '\n') {
                             sb.append(next);
-                            i++; // Skip char
+                            i++; 
                         } else {
-                            sb.append(c); // Literal char
+                            sb.append(c); 
                         }
                     } else {
                         sb.append(c);
                     }
                     inToken = true;
                 } else {
-                    // Unquoted escape
                     if (i + 1 < cmd.length()) {
                         sb.append(cmd.charAt(i + 1));
-                        i++; // Skip char
+                        i++; 
                         inToken = true;
                     }
                 }
