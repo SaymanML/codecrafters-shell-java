@@ -5,7 +5,7 @@ import java.nio.file.*;
 public class Main {
     public static void main(String[] args) {
         Scanner sc = new Scanner(System.in);
-        Set<String> builtins = new HashSet<>(Arrays.asList("echo", "exit", "type", "pwd", "cd"));
+        Set<String> builtins = new HashSet<>(Arrays.asList("echo", "exit", "type", "pwd", "cd", "jobs"));
         
         // Track dir
         Path currentDir = Paths.get("").toAbsolutePath();
@@ -112,6 +112,8 @@ public class Main {
                             }
                             writeOutput(out, stdoutFile, appendStdout);
                         }
+                    } else if (command.equals("jobs")) {
+                        // Empty implementation for now
                     }
                     continue;
                 }
