@@ -3,6 +3,23 @@ import java.util.*;
 import java.nio.file.*;
 
 public class Main {
+    
+    static class Job {
+        int id;
+        int pid;
+        String command;
+        String status;
+
+        public Job(int id, int pid, String command, String status) {
+            this.id = id;
+            this.pid = pid;
+            this.command = command;
+            this.status = status;
+        }
+    }
+
+    static List<Job> backgroundJobs = new ArrayList<>();
+
     public static void main(String[] args) {
         Scanner sc = new Scanner(System.in);
 
@@ -120,7 +137,13 @@ public class Main {
                             writeOutput(out, stdoutFile, appendStdout);
                         }
                     } else if (command.equals("jobs")) {
-                        // Empty implementation for now
+                        List<String> jobLines = new ArrayList<>();
+                        for (Job job : backgroundJobs) {
+                            jobLines.add(String.format("[%d]+  %-24s%s", job.id, job.status, job.command));
+                        }
+                        if (!jobLines.isEmpty()) {
+                            writeOutput(String.join("\n", jobLines), stdoutFile, appendStdout);
+                        }
                     }
                     continue;
                 }
@@ -206,7 +229,9 @@ public class Main {
                 
                 // If the command is a background job, print its PID and don't block
                 if (runInBackground) {
-                    System.out.println("[1] " + lastProcess.pid());
+                    int jobId = backgroundJobs.size() + 1;
+                    backgroundJobs.add(new Job(jobId, (int)lastProcess.pid(), input.trim(), "Running"));
+                    System.out.println("[" + jobId + "] " + lastProcess.pid());
                 } else {
                     // Since stdout/stderr are now inherited, we no longer need to manually read from streams
                     lastProcess.waitFor();
