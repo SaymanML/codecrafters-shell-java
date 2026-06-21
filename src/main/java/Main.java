@@ -1,5 +1,6 @@
 import java.io.*;
 import java.util.*;
+import java.nio.file.*;
 
 public class Main {
     public static void main(String[] args) {
@@ -22,8 +23,20 @@ public class Main {
                 
                 String command = cmdArgs.get(0);
                 
-                if (command.equals("pwd")) {
-                    System.out.println(System.getProperty("user.dir"));
+                if (command.equals("exit")) {
+                    int status = 0;
+                    if (cmdArgs.size() > 1) {
+                        try {
+                            status = Integer.parseInt(cmdArgs.get(1));
+                        } catch (NumberFormatException e) {
+                        }
+                    }
+                    System.exit(status);
+                } else if (command.equals("echo")) {
+                    System.out.println(String.join(" ", cmdArgs.subList(1, cmdArgs.size())));
+                    continue;
+                } else if (command.equals("pwd")) {
+                    System.out.println(Paths.get("").toAbsolutePath().normalize().toString());
                     continue;
                 } else if (command.equals("type")) {
                     if (cmdArgs.size() > 1) {
