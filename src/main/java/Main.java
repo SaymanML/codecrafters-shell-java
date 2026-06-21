@@ -242,7 +242,7 @@ public class Main {
                     }
                     inToken = true;
                 } else {
-                     //Unquoted, backslash completely escapes the next character
+                    // Unquoted, backslash completely escapes the next character
                     if (i + 1 < cmd.length()) {
                         sb.append(cmd.charAt(i + 1));
                         i++; // Skip the escaped character
@@ -263,7 +263,7 @@ public class Main {
                 }
             } else {
                 sb.append(c);
-                inToken = true;//
+                inToken = true;
             }
         }
         
