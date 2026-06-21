@@ -201,7 +201,34 @@ public class Main {
         for (int i = 0; i < cmd.length(); i++) {
             char c = cmd.charAt(i);
 
-            if (c == '\'' && !inDouble) {
+            if (c == '\\') {
+                if (inSingle) {
+                    // Backslashes are literal inside single quotes
+                    sb.append(c);
+                    inToken = true;
+                } else if (inDouble) {
+                    // Inside double quotes, backslash escapes specific characters
+                    if (i + 1 < cmd.length()) {
+                        char next = cmd.charAt(i + 1);
+                        if (next == '\\' || next == '"' || next == '$' || next == '`' || next == '\n') {
+                            sb.append(next);
+                            i++; // Skip the escaped character
+                        } else {
+                            sb.append(c); // Literal backslash
+                        }
+                    } else {
+                        sb.append(c);
+                    }
+                    inToken = true;
+                } else {
+                    // Unquoted, backslash completely escapes the next character
+                    if (i + 1 < cmd.length()) {
+                        sb.append(cmd.charAt(i + 1));
+                        i++; // Skip the escaped character
+                        inToken = true;
+                    }
+                }
+            } else if (c == '\'' && !inDouble) {
                 inSingle = !inSingle;
                 inToken = true;
             } else if (c == '"' && !inSingle) {
