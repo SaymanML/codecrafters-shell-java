@@ -31,6 +31,29 @@ public class Main {
         Path currentDir = Paths.get("").toAbsolutePath();
 
         while (true) {
+            // Automatic reaping before each prompt
+            Iterator<Job> autoIt = backgroundJobs.iterator();
+            int currentNumJobs = backgroundJobs.size();
+            int index = 0;
+            
+            while (autoIt.hasNext()) {
+                Job job = autoIt.next();
+                String marker = (index == currentNumJobs - 1) ? "+" : (index == currentNumJobs - 2) ? "-" : " ";
+                
+                if (!job.process.isAlive()) {
+                    job.status = "Done";
+                    String cmdStr = job.command;
+                    // Remove the trailing ampersand for Done jobs
+                    int lastAmp = cmdStr.lastIndexOf('&');
+                    if (lastAmp != -1) {
+                        cmdStr = cmdStr.substring(0, lastAmp).trim();
+                    }
+                    System.out.println(String.format("[%d]%s  %-24s%s", job.id, marker, job.status, cmdStr));
+                    autoIt.remove(); // Reap the process
+                }
+                index++;
+            }
+
             System.out.print("$ ");
             
             if (!sc.hasNextLine()) break;
@@ -140,13 +163,12 @@ public class Main {
                         }
                     } else if (command.equals("jobs")) {
                         List<String> jobLines = new ArrayList<>();
+                        Iterator<Job> iterator = backgroundJobs.iterator();
                         int numJobs = backgroundJobs.size();
+                        int k = 0;
                         
-                        // Loop through ALL jobs based on their state right now
-                        for (int k = 0; k < numJobs; k++) {
-                            Job job = backgroundJobs.get(k);
-                            
-                            // Current markers are assigned purely based on the position in the current active list
+                        while (iterator.hasNext()) {
+                            Job job = iterator.next();
                             String marker = (k == numJobs - 1) ? "+" : (k == numJobs - 2) ? "-" : " ";
                             
                             // Check if the process has exited
@@ -159,18 +181,15 @@ public class Main {
                                     cmdStr = cmdStr.substring(0, lastAmp).trim();
                                 }
                                 jobLines.add(String.format("[%d]%s  %-24s%s", job.id, marker, job.status, cmdStr));
+                                iterator.remove(); // Reap the process so it won't be shown again
                             } else {
                                 jobLines.add(String.format("[%d]%s  %-24s%s", job.id, marker, job.status, job.command));
                             }
+                            k++;
                         }
-                        
-                        // Output the current state of jobs
                         if (!jobLines.isEmpty()) {
                             writeOutput(String.join("\n", jobLines), stdoutFile, appendStdout);
                         }
-                        
-                        // Now reap all done processes so they won't be in the list during the next `jobs` call
-                        backgroundJobs.removeIf(job -> !job.process.isAlive());
                     }
                     continue;
                 }
