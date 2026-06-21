@@ -5,6 +5,7 @@ import java.nio.file.*;
 public class Main {
     public static void main(String[] args) {
         Scanner sc = new Scanner(System.in);
+        // Added "jobs" to the set of builtins
         Set<String> builtins = new HashSet<>(Arrays.asList("echo", "exit", "type", "pwd", "cd", "jobs"));
         
         // Track dir
