@@ -138,8 +138,11 @@ public class Main {
                         }
                     } else if (command.equals("jobs")) {
                         List<String> jobLines = new ArrayList<>();
-                        for (Job job : backgroundJobs) {
-                            jobLines.add(String.format("[%d]+  %-24s%s", job.id, job.status, job.command));
+                        int numJobs = backgroundJobs.size();
+                        for (int k = 0; k < numJobs; k++) {
+                            Job job = backgroundJobs.get(k);
+                            String marker = (k == numJobs - 1) ? "+" : (k == numJobs - 2) ? "-" : " ";
+                            jobLines.add(String.format("[%d]%s  %-24s%s", job.id, marker, job.status, job.command));
                         }
                         if (!jobLines.isEmpty()) {
                             writeOutput(String.join("\n", jobLines), stdoutFile, appendStdout);
