@@ -7,7 +7,7 @@ public class Main {
         Scanner sc = new Scanner(System.in);
         Set<String> builtins = new HashSet<>(Arrays.asList("echo", "exit", "type", "pwd", "cd"));
         
-        // Track the current working directory of the shell
+        // Track dir
         Path currentDir = Paths.get("").toAbsolutePath();
 
         while (true) {
@@ -73,13 +73,22 @@ public class Main {
                     } else if (command.equals("cd")) {
                         if (cmdArgs.size() > 1) {
                             String dirArg = cmdArgs.get(1);
-                            // Resolve the new path against the current working directory
+                            
+                            // Expand tilde
+                            if (dirArg.startsWith("~")) {
+                                String home = System.getenv("HOME");
+                                if (home != null) {
+                                    dirArg = home + dirArg.substring(1);
+                                }
+                            }
+
+                            // Resolve path
                             Path newDir = currentDir.resolve(dirArg).normalize();
                             
                             if (Files.isDirectory(newDir)) {
                                 currentDir = newDir;
                             } else {
-                                String errorMsg = "cd: " + dirArg + ": No such file or directory";
+                                String errorMsg = "cd: " + cmdArgs.get(1) + ": No such file or directory";
                                 if (stderrFile != null) {
                                     writeOutput(errorMsg, stderrFile, appendStderr);
                                 } else {
@@ -140,7 +149,7 @@ public class Main {
                 if (finalArgs.isEmpty()) continue;
 
                 ProcessBuilder pb = new ProcessBuilder(finalArgs);
-                pb.directory(currentDir.toFile()); // Update execution directory
+                pb.directory(currentDir.toFile()); // Update dir
                 
                 if (stdoutFile != null) {
                     File file = new File(stdoutFile);
@@ -224,28 +233,28 @@ public class Main {
 
             if (c == '\\') {
                 if (inSingle) {
-                    // Backslashes are literal inside single quotes
+                    // Literal chars
                     sb.append(c);
                     inToken = true;
                 } else if (inDouble) {
-                    // Inside double quotes, backslash escapes specific characters
+                    // Escape chars
                     if (i + 1 < cmd.length()) {
                         char next = cmd.charAt(i + 1);
                         if (next == '\\' || next == '"' || next == '$' || next == '`' || next == '\n') {
                             sb.append(next);
-                            i++; // Skip the escaped character
+                            i++; // Skip char
                         } else {
-                            sb.append(c); // Literal backslash
+                            sb.append(c); // Literal char
                         }
                     } else {
                         sb.append(c);
                     }
                     inToken = true;
                 } else {
-                    // Unquoted, backslash completely escapes the next character
+                    // Unquoted escape
                     if (i + 1 < cmd.length()) {
                         sb.append(cmd.charAt(i + 1));
-                        i++; // Skip the escaped character
+                        i++; // Skip char
                         inToken = true;
                     }
                 }
