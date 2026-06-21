@@ -169,9 +169,17 @@ public class Main {
                 ProcessBuilder pb = new ProcessBuilder(finalArgs);
                 pb.directory(currentDir.toFile()); // Update dir
                 
+                // Inherit standard input for the very first command in the pipeline
+                if (j == 0) {
+                    pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
+                }
+                
                 if (stdoutFile != null) {
                     File file = new File(stdoutFile);
                     pb.redirectOutput(appendStdout ? ProcessBuilder.Redirect.appendTo(file) : ProcessBuilder.Redirect.to(file));
+                } else if (j == rawCommands.length - 1) {
+                    // Inherit standard output for the last command in the pipeline (or the only command)
+                    pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
                 }
                 
                 if (stderrFile != null) {
@@ -200,13 +208,7 @@ public class Main {
                 if (runInBackground) {
                     System.out.println("[1] " + lastProcess.pid());
                 } else {
-                    if (lastProcess.getInputStream() != null) {
-                        BufferedReader reader = new BufferedReader(new InputStreamReader(lastProcess.getInputStream()));
-                        String line;
-                        while ((line = reader.readLine()) != null) {
-                            System.out.println(line);
-                        }
-                    }
+                    // Since stdout/stderr are now inherited, we no longer need to manually read from streams
                     lastProcess.waitFor();
                 }
                 
