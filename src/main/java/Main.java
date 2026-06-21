@@ -18,38 +18,70 @@ public class Main {
             String[] rawCommands = input.split("\\|");
             
             if (rawCommands.length == 1) {
-                List<String> cmdArgs = parseCommand(rawCommands[0].trim());
+                List<String> tokens = parseCommand(rawCommands[0].trim());
+                List<String> cmdArgs = new ArrayList<>();
+                String stdoutFile = null;
+                boolean appendStdout = false;
+                String stderrFile = null;
+                boolean appendStderr = false;
+                
+                for (int i = 0; i < tokens.size(); i++) {
+                    String token = tokens.get(i);
+                    if (token.equals(">") || token.equals("1>")) {
+                        if (i + 1 < tokens.size()) stdoutFile = tokens.get(++i);
+                        appendStdout = false;
+                    } else if (token.equals(">>") || token.equals("1>>")) {
+                        if (i + 1 < tokens.size()) stdoutFile = tokens.get(++i);
+                        appendStdout = true;
+                    } else if (token.equals("2>")) {
+                        if (i + 1 < tokens.size()) stderrFile = tokens.get(++i);
+                        appendStderr = false;
+                    } else if (token.equals("2>>")) {
+                        if (i + 1 < tokens.size()) stderrFile = tokens.get(++i);
+                        appendStderr = true;
+                    } else {
+                        cmdArgs.add(token);
+                    }
+                }
+
                 if (cmdArgs.isEmpty()) continue;
                 
                 String command = cmdArgs.get(0);
                 
-                if (command.equals("exit")) {
-                    int status = 0;
-                    if (cmdArgs.size() > 1) {
-                        try {
-                            status = Integer.parseInt(cmdArgs.get(1));
-                        } catch (NumberFormatException e) {
-                        }
-                    }
-                    System.exit(status);
-                } else if (command.equals("echo")) {
-                    System.out.println(String.join(" ", cmdArgs.subList(1, cmdArgs.size())));
-                    continue;
-                } else if (command.equals("pwd")) {
-                    System.out.println(Paths.get("").toAbsolutePath().normalize().toString());
-                    continue;
-                } else if (command.equals("type")) {
-                    if (cmdArgs.size() > 1) {
-                        String targetCmd = cmdArgs.get(1);
-                        if (builtins.contains(targetCmd)) {
-                            System.out.println(targetCmd + " is a shell builtin");
-                        } else {
-                            String path = getExecutablePath(targetCmd);
-                            if (path != null) {
-                                System.out.println(targetCmd + " is " + path);
-                            } else {
-                                System.out.println(targetCmd + ": not found");
+                if (builtins.contains(command)) {
+                    if (stdoutFile != null) ensureFile(stdoutFile, appendStdout);
+                    if (stderrFile != null) ensureFile(stderrFile, appendStderr);
+
+                    if (command.equals("exit")) {
+                        int status = 0;
+                        if (cmdArgs.size() > 1) {
+                            try {
+                                status = Integer.parseInt(cmdArgs.get(1));
+                            } catch (NumberFormatException e) {
                             }
+                        }
+                        System.exit(status);
+                    } else if (command.equals("echo")) {
+                        String out = String.join(" ", cmdArgs.subList(1, cmdArgs.size()));
+                        writeOutput(out, stdoutFile, appendStdout);
+                    } else if (command.equals("pwd")) {
+                        String out = Paths.get("").toAbsolutePath().normalize().toString();
+                        writeOutput(out, stdoutFile, appendStdout);
+                    } else if (command.equals("type")) {
+                        if (cmdArgs.size() > 1) {
+                            String targetCmd = cmdArgs.get(1);
+                            String out;
+                            if (builtins.contains(targetCmd)) {
+                                out = targetCmd + " is a shell builtin";
+                            } else {
+                                String path = getExecutablePath(targetCmd);
+                                if (path != null) {
+                                    out = targetCmd + " is " + path;
+                                } else {
+                                    out = targetCmd + ": not found";
+                                }
+                            }
+                            writeOutput(out, stdoutFile, appendStdout);
                         }
                     }
                     continue;
@@ -135,6 +167,28 @@ public class Main {
         }
         
         sc.close();
+    }
+
+    private static void ensureFile(String path, boolean append) {
+        try {
+            File f = new File(path);
+            if (f.getParentFile() != null) {
+                f.getParentFile().mkdirs();
+            }
+            new FileOutputStream(f, append).close();
+        } catch (Exception e) {}
+    }
+
+    private static void writeOutput(String out, String file, boolean append) {
+        if (file != null) {
+            try {
+                Files.write(Paths.get(file), (out + "\n").getBytes(), 
+                    StandardOpenOption.CREATE, 
+                    append ? StandardOpenOption.APPEND : StandardOpenOption.TRUNCATE_EXISTING);
+            } catch (Exception e) {}
+        } else {
+            System.out.println(out);
+        }
     }
 
     private static List<String> parseCommand(String cmd) {
